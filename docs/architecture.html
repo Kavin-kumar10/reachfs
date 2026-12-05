@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Filesystem MCP — Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    :root { --bg:#020617; --panel:#0b1223; --line:#1e293b; --muted:#94a3b8; --cyan:#22d3ee; --green:#34d399; --amber:#fbbf24; --violet:#a78bfa; --rose:#fb7185; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:42px 32px; color:#e2e8f0; background:var(--bg); font-family:'JetBrains Mono',monospace; }
+    .container { max-width:1280px; margin:0 auto; }
+    .header { margin-bottom:28px; }
+    .header-row { display:flex; align-items:center; gap:12px; }
+    .pulse-dot { width:10px; height:10px; flex-shrink:0; border-radius:50%; background:var(--cyan); box-shadow:0 0 20px #22d3ee55; animation:pulse 3s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity:.45; } }
+    .eyebrow { margin:0 0 10px; color:var(--muted); font-size:10px; letter-spacing:2px; text-transform:uppercase; }
+    h1 { margin:0; color:#f8fafc; font-size:clamp(23px,3.1vw,38px); line-height:1.3; letter-spacing:-1.6px; }
+    .subtitle { margin:12px 0 0 22px; color:var(--muted); font-size:12px; line-height:1.7; }
+    .diagram-container { border:1px solid var(--line); border-radius:16px; background:var(--panel); overflow:hidden; }
+    .section-head { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 24px; border-bottom:1px solid var(--line); }
+    .section-title { display:flex; align-items:center; gap:12px; }
+    .section-title h2 { margin:0; color:#e2e8f0; font-size:13px; font-weight:500; }
+    .index { font-size:11px; color:#64748b; }
+    .badge { display:inline-flex; align-items:center; gap:7px; padding:5px 9px; border-radius:5px; font-size:9px; font-weight:600; letter-spacing:.6px; white-space:nowrap; }
+    .badge::before { content:''; width:5px; height:5px; background:currentColor; border-radius:50%; }
+    .implemented { color:var(--green); background:#34d39912; border:1px solid #34d39935; }
+    .planned { color:var(--amber); background:#fbbf2410; border:1px dashed #fbbf2450; }
+    .scroll { overflow-x:auto; padding:12px; }
+    .main-diagram { display:block; width:100%; min-width:940px; }
+    svg { font-family:'JetBrains Mono',monospace; }
+    svg .title { fill:#f8fafc; font-size:13px; font-weight:600; }
+    svg .sub { fill:#94a3b8; font-size:9px; }
+    svg .label { fill:#94a3b8; font-size:8px; }
+    svg .zone { font-size:9px; font-weight:600; letter-spacing:1.3px; }
+    svg .node { stroke-width:1.5; }
+    svg .flow { fill:none; stroke-width:1.7; stroke-linejoin:round; }
+    .warning { display:flex; align-items:center; gap:12px; padding:13px 24px; border-top:1px solid #fb71852b; background:#fb718508; color:#fda4af; font-size:10px; line-height:1.6; }
+    .warning strong { color:var(--rose); white-space:nowrap; font-size:10px; }
+    .integration { margin-top:20px; }
+    .legend { display:flex; flex-wrap:wrap; justify-content:center; gap:24px; padding:13px 18px; border-top:1px solid var(--line); color:var(--muted); font-size:9px; }
+    .legend span { display:flex; align-items:center; gap:8px; }
+    .legend i { width:25px; height:0; border-top:2px solid var(--green); }
+    .legend .dashed { border-top:2px dashed var(--amber); }
+    .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:20px; }
+    .card { min-width:0; padding:20px; border:1px solid var(--line); border-radius:12px; background:#0b1223; }
+    .card-header { display:flex; align-items:center; gap:8px; margin-bottom:17px; }
+    .card-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+    .card h3 { margin:0; font-size:11px; font-weight:500; color:#cbd5e1; }
+    .tools { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .tool { padding:10px 8px; border:1px solid #34d39928; border-radius:5px; background:#34d39908; font-size:10px; color:var(--green); }
+    .tool small { display:block; margin-top:5px; color:var(--muted); font-size:8px; }
+    .mini { display:block; width:100%; }
+    .micro { margin:8px 0 0; color:var(--muted); font-size:9px; line-height:1.7; }
+    .footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:23px; color:#64748b; font-size:9px; }
+    .toolbar { display:flex; align-items:center; gap:8px; margin-left:auto; flex-shrink:0; }
+    .toolbar-toggle { background:transparent; border:1px solid var(--line); color:var(--muted); cursor:pointer; font-size:22px; line-height:1; padding:4px 10px; border-radius:7px; }
+    .toolbar-toggle:hover { background:#1e293b; color:white; }
+    .toolbar-actions { display:none; gap:6px; }
+    .toolbar.expanded .toolbar-actions { display:flex; }
+    .toolbar-actions button { background:#1e293b; border:1px solid #334155; color:#e2e8f0; padding:8px 10px; border-radius:6px; font:10px 'JetBrains Mono',monospace; cursor:pointer; white-space:nowrap; }
+    button:focus-visible { outline:2px solid var(--cyan); outline-offset:4px; }
+    @media (max-width:760px) { body { padding:24px 16px; } .cards { grid-template-columns:1fr; } .subtitle { margin-left:0; } .section-head { padding:15px; } .section-title h2 { font-size:11px; } .warning { align-items:flex-start; padding:13px 16px; } .toolbar.expanded { flex-wrap:wrap; } }
+    @media (prefers-reduced-motion:reduce) { .pulse-dot { animation:none; } }
+    @media print { body { background:#020617; padding:16px; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .toolbar { display:none !important; } .main-diagram { min-width:0; } .diagram-container,.card { break-inside:avoid; } }
+  </style>
+</head>
+<body>
+  <main class="container" id="report-container">
+    <header class="header">
+      <p class="eyebrow">System architecture / filesystem MCP</p>
+      <div class="header-row">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <h1>Files stay on your Mac.</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded'); this.setAttribute('aria-expanded', this.parentElement.classList.contains('expanded'))" title="Export diagram" aria-label="Export diagram" aria-expanded="false">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">One shared folder. Four MCP tools. Changes you can see in Finder.</p>
+    </header>
+
+    <section class="diagram-container" aria-labelledby="current-title">
+      <div class="section-head">
+        <div class="section-title"><span class="index">01</span><h2>How file access works</h2></div>
+        <span class="badge implemented">IMPLEMENTED</span>
+      </div>
+      <div class="scroll">
+        <svg class="main-diagram" viewBox="0 0 1100 350" role="img" aria-labelledby="current-svg-title current-svg-desc">
+          <title id="current-svg-title">MCP client to ngrok to laptop MCP server to shared folder</title>
+          <desc id="current-svg-desc">A client sends standard MCP requests over HTTPS through ngrok to a Node.js MCP server listening on 127.0.0.1:3333. The server reads, creates, and edits files inside one configured laptop folder. Results return to the client. There is currently no authentication.</desc>
+          <defs>
+            <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern>
+            <marker id="arrow-cyan" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#22d3ee"/></marker>
+            <marker id="arrow-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#34d399"/></marker>
+            <marker id="arrow-violet" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#a78bfa"/></marker>
+            <marker id="arrow-gray" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#64748b"/></marker>
+            <symbol id="folder" viewBox="0 0 28 24"><path d="M2 6V3h9l3 3h12v15H2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2 9h24" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+            <symbol id="server" viewBox="0 0 26 24"><rect x="2" y="2" width="22" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="14" width="22" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 6h1m-1 12h1M13 6h7m-7 12h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+            <symbol id="globe" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="13" cy="13" rx="4" ry="10" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 13h20" stroke="currentColor" stroke-width="1.3"/></symbol>
+          </defs>
+          <rect width="1100" height="350" fill="url(#grid)"/>
+          <rect x="550" y="20" width="530" height="280" rx="12" fill="#34d39903" stroke="#34d39955" stroke-dasharray="8 4"/>
+          <text x="570" y="44" class="zone" fill="#34d399">YOUR MAC</text>
+          <text x="1060" y="44" class="label" text-anchor="end">Keep awake + connected</text>
+
+          <!-- Connections first, before opaque node backgrounds. -->
+          <path d="M210 132H290" class="flow" stroke="#22d3ee" marker-end="url(#arrow-cyan)"/>
+          <text x="250" y="119" class="label" text-anchor="middle">MCP / HTTPS</text>
+          <path d="M460 132H580" class="flow" stroke="#34d399" marker-end="url(#arrow-green)"/>
+          <text x="520" y="119" class="label" text-anchor="middle">HTTP tunnel</text>
+          <path d="M780 132H860" class="flow" stroke="#a78bfa" marker-end="url(#arrow-violet)"/>
+          <text x="820" y="119" class="label" text-anchor="middle">disk I/O</text>
+          <path d="M950 190V218H120V190" class="flow" stroke="#64748b" marker-end="url(#arrow-gray)"/>
+          <rect x="279" y="209" width="253" height="18" rx="4" fill="#0b1223"/>
+          <text x="405" y="221" class="label" text-anchor="middle">File contents / version / write result</text>
+
+          <g>
+            <rect x="30" y="78" width="180" height="112" rx="8" fill="#0f172a"/>
+            <rect x="30" y="78" width="180" height="112" rx="8" class="node" fill="rgba(8,51,68,.4)" stroke="#22d3ee"/>
+            <text x="120" y="105" fill="#22d3ee" font-size="19" text-anchor="middle">&gt;_</text>
+            <text x="120" y="131" class="title" text-anchor="middle">MCP client</text>
+            <text x="120" y="150" class="sub" text-anchor="middle">Agent backend / smoke CLI</text>
+            <text x="120" y="171" class="label" text-anchor="middle">src/client.ts</text>
+          </g>
+          <g>
+            <rect x="290" y="78" width="170" height="112" rx="8" fill="#0f172a"/>
+            <rect x="290" y="78" width="170" height="112" rx="8" class="node" fill="rgba(120,53,15,.3)" stroke="#fbbf24"/>
+            <use href="#globe" x="363" y="91" width="24" height="24" color="#fbbf24"/>
+            <text x="375" y="131" class="title" text-anchor="middle">ngrok</text>
+            <text x="375" y="150" class="sub" text-anchor="middle">Public endpoint /mcp</text>
+            <text x="375" y="171" class="label" text-anchor="middle">Forwards to your Mac</text>
+          </g>
+          <g>
+            <rect x="580" y="78" width="200" height="112" rx="8" fill="#0f172a"/>
+            <rect x="580" y="78" width="200" height="112" rx="8" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
+            <use href="#server" x="668" y="91" width="24" height="24" color="#34d399"/>
+            <text x="680" y="131" class="title" text-anchor="middle">Filesystem MCP</text>
+            <text x="680" y="150" class="sub" text-anchor="middle">127.0.0.1:3333/mcp</text>
+            <text x="680" y="171" class="label" text-anchor="middle">Node.js · Streamable HTTP</text>
+          </g>
+          <g>
+            <rect x="860" y="78" width="190" height="112" rx="8" fill="#0f172a"/>
+            <rect x="860" y="78" width="190" height="112" rx="8" class="node" fill="rgba(76,29,149,.4)" stroke="#a78bfa"/>
+            <use href="#folder" x="943" y="91" width="26" height="24" color="#a78bfa"/>
+            <text x="955" y="131" class="title" text-anchor="middle">Shared folder</text>
+            <text x="955" y="150" class="sub" text-anchor="middle">LAPTOP_SHARED_ROOT</text>
+            <text x="955" y="171" fill="#a78bfa" font-size="9" text-anchor="middle">Actual files · visible in Finder</text>
+          </g>
+
+          <rect x="580" y="248" width="470" height="30" rx="5" fill="#0f172a" stroke="#34d39930"/>
+          <text x="815" y="267" class="sub" text-anchor="middle">Relative paths · 1 MiB text · symlink traversal blocked</text>
+          <text x="120" y="272" class="label" text-anchor="middle">Local testing can connect</text>
+          <text x="120" y="286" class="label" text-anchor="middle">directly, without ngrok.</text>
+
+          <!-- Legend outside the laptop boundary. -->
+          <line x1="355" y1="328" x2="380" y2="328" stroke="#34d399" stroke-width="2"/>
+          <text x="389" y="331" class="label">Request</text>
+          <line x1="500" y1="328" x2="525" y2="328" stroke="#64748b" stroke-width="2"/>
+          <text x="534" y="331" class="label">Response</text>
+          <rect x="652" y="322" width="14" height="12" rx="2" fill="none" stroke="#34d399" stroke-dasharray="3 2"/>
+          <text x="675" y="331" class="label">Laptop boundary</text>
+        </svg>
+      </div>
+      <div class="warning"><strong>NO AUTH</strong><span>Anyone with the tunnel URL can access the shared folder. Folder containment is not an OS sandbox.</span></div>
+    </section>
+
+    <section class="diagram-container integration" aria-labelledby="integration-title">
+      <div class="section-head">
+        <div class="section-title"><span class="index">02</span><h2>Where chat &amp; the file explorer connect</h2></div>
+        <span class="badge planned">APP WIRING NOT BUILT</span>
+      </div>
+      <div class="scroll">
+        <svg class="main-diagram" viewBox="0 0 1100 310" role="img" aria-labelledby="app-svg-title app-svg-desc">
+          <title id="app-svg-title">Planned chat and explorer integration with independent EFS access</title>
+          <desc id="app-svg-desc">Chat routes through backend agent tools, while Laptop explorer routes through the backend file API without invoking an LLM. Both use the same MCP client and laptop endpoint. EFS uses the existing independent integration. These application integrations have not been implemented or verified in this repository.</desc>
+          <defs><marker id="arrow-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#fbbf24"/></marker></defs>
+          <rect width="1100" height="310" fill="url(#grid)"/>
+          <path d="M210 68H290M210 190H290M480 68H550V128H600M480 190H550V158H600M790 143H880" class="flow" stroke="#fbbf24" stroke-dasharray="6 4" marker-end="url(#arrow-amber)"/>
+          <path d="M480 200H520V268H600" class="flow" stroke="#64748b" stroke-dasharray="6 4" marker-end="url(#arrow-gray)"/>
+          <text x="250" y="56" class="label" text-anchor="middle">prompt</text>
+          <text x="250" y="178" class="label" text-anchor="middle">browse</text>
+          <text x="543" y="97" class="label" text-anchor="end">tool call</text>
+          <text x="542" y="218" class="label" text-anchor="end">Laptop</text>
+          <text x="551" y="258" class="label">EFS</text>
+          <text x="835" y="130" class="label" text-anchor="middle">same /mcp</text>
+
+          <g>
+            <rect x="30" y="32" width="180" height="72" rx="6" fill="#0f172a"/>
+            <rect x="30" y="32" width="180" height="72" rx="6" class="node" fill="rgba(8,51,68,.4)" stroke="#22d3ee"/>
+            <text x="120" y="61" class="title" text-anchor="middle">Chat</text>
+            <text x="120" y="81" class="sub" text-anchor="middle">“Append to notes.md”</text>
+            <rect x="30" y="154" width="180" height="72" rx="6" fill="#0f172a"/>
+            <rect x="30" y="154" width="180" height="72" rx="6" class="node" fill="rgba(8,51,68,.4)" stroke="#22d3ee"/>
+            <text x="120" y="183" class="title" text-anchor="middle">File explorer</text>
+            <text x="120" y="203" class="sub" text-anchor="middle">Laptop / EFS</text>
+          </g>
+          <g>
+            <rect x="290" y="32" width="190" height="72" rx="6" fill="#0f172a"/>
+            <rect x="290" y="32" width="190" height="72" rx="6" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
+            <text x="385" y="61" class="title" text-anchor="middle">Agent tools</text>
+            <text x="385" y="81" class="sub" text-anchor="middle">LLM chooses the operation</text>
+            <rect x="290" y="154" width="190" height="72" rx="6" fill="#0f172a"/>
+            <rect x="290" y="154" width="190" height="72" rx="6" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
+            <text x="385" y="183" class="title" text-anchor="middle">Backend file API</text>
+            <text x="385" y="203" fill="#34d399" font-size="9" text-anchor="middle">Direct calls · no LLM</text>
+          </g>
+          <g>
+            <rect x="600" y="104" width="190" height="78" rx="6" fill="#0f172a"/>
+            <rect x="600" y="104" width="190" height="78" rx="6" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
+            <text x="695" y="135" class="title" text-anchor="middle">Shared MCP client</text>
+            <text x="695" y="156" class="sub" text-anchor="middle">One laptop endpoint</text>
+            <rect x="880" y="104" width="190" height="78" rx="6" fill="#0f172a"/>
+            <rect x="880" y="104" width="190" height="78" rx="6" class="node" fill="rgba(120,53,15,.3)" stroke="#fbbf24"/>
+            <text x="975" y="135" class="title" text-anchor="middle">ngrok → your Mac</text>
+            <text x="975" y="156" class="sub" text-anchor="middle">The flow in diagram 01</text>
+            <rect x="600" y="240" width="190" height="56" rx="6" fill="#0f172a"/>
+            <rect x="600" y="240" width="190" height="56" rx="6" class="node" fill="rgba(30,41,59,.5)" stroke="#94a3b8"/>
+            <text x="695" y="263" class="title" text-anchor="middle">Existing EFS</text>
+            <text x="695" y="282" class="sub" text-anchor="middle">Separate filesystem adapter</text>
+          </g>
+          <text x="880" y="254" fill="#94a3b8" font-size="9">Design requirement:</text>
+          <text x="880" y="272" fill="#e2e8f0" font-size="10">Mac offline ≠ EFS offline</text>
+          <text x="880" y="289" class="label">Not yet verified in your application</text>
+        </svg>
+      </div>
+      <div class="legend"><span><i class="dashed"></i>Planned application wiring</span><span>Existing EFS is outside this repository</span></div>
+    </section>
+
+    <div class="cards">
+      <section class="card" aria-labelledby="tools-title">
+        <div class="card-header"><span class="card-dot" style="background:#34d399"></span><h3 id="tools-title">Four MCP tools</h3></div>
+        <div class="tools">
+          <div class="tool">List<small>list_directory</small></div>
+          <div class="tool">Read<small>read_text_file</small></div>
+          <div class="tool">Create<small>create_text_file</small></div>
+          <div class="tool">Edit<small>edit_text_file</small></div>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="edit-title">
+        <div class="card-header"><span class="card-dot" style="background:#a78bfa"></span><h3 id="edit-title">A real file edit</h3></div>
+        <svg class="mini" viewBox="0 0 310 74" role="img" aria-label="Read file and version, edit with that version, write to Mac disk">
+          <path d="M82 29H112M195 29H224" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow-violet)"/>
+          <rect x="1" y="8" width="80" height="42" rx="5" fill="#a78bfa10" stroke="#a78bfa55"/>
+          <rect x="113" y="8" width="80" height="42" rx="5" fill="#a78bfa10" stroke="#a78bfa55"/>
+          <rect x="225" y="8" width="83" height="42" rx="5" fill="#a78bfa10" stroke="#a78bfa55"/>
+          <text x="41" y="34" fill="#e2e8f0" font-size="11" text-anchor="middle">Read</text>
+          <text x="153" y="34" fill="#e2e8f0" font-size="11" text-anchor="middle">Edit</text>
+          <text x="267" y="34" fill="#e2e8f0" font-size="11" text-anchor="middle">Disk</text>
+          <text x="41" y="69" class="label" text-anchor="middle">+ version</text>
+          <text x="153" y="69" class="label" text-anchor="middle">check version</text>
+          <text x="267" y="69" class="label" text-anchor="middle">then success</text>
+        </svg>
+        <p class="micro">Stale edit → conflict, not silent overwrite.</p>
+      </section>
+      <section class="card" aria-labelledby="gateway-title">
+        <div class="card-header"><span class="card-dot" style="background:#fbbf24"></span><h3 id="gateway-title">Optional cloud gateway · not built</h3></div>
+        <svg class="mini" viewBox="0 0 310 74" role="img" aria-label="Optional application to Cloudflare Worker to ngrok to Mac; the Mac must remain online">
+          <path d="M42 29H70M146 29H172M229 29H255" fill="none" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrow-amber)"/>
+          <rect x="1" y="9" width="40" height="40" rx="5" fill="#0f172a" stroke="#22d3ee66"/>
+          <rect x="71" y="9" width="74" height="40" rx="5" fill="#fbbf2410" stroke="#fbbf2488" stroke-dasharray="3 2"/>
+          <rect x="173" y="9" width="55" height="40" rx="5" fill="#0f172a" stroke="#fbbf2466"/>
+          <rect x="256" y="9" width="53" height="40" rx="5" fill="#0f172a" stroke="#34d39966"/>
+          <text x="21" y="34" fill="#e2e8f0" font-size="9" text-anchor="middle">App</text>
+          <text x="108" y="34" fill="#fbbf24" font-size="9" text-anchor="middle">Worker</text>
+          <text x="201" y="34" fill="#e2e8f0" font-size="9" text-anchor="middle">ngrok</text>
+          <text x="283" y="34" fill="#e2e8f0" font-size="9" text-anchor="middle">Mac</text>
+          <text x="108" y="69" class="label" text-anchor="middle">Public MCP gateway</text>
+          <text x="283" y="69" class="label" text-anchor="middle">Still needed</text>
+        </svg>
+        <p class="micro">A Worker cannot open Mac paths directly.</p>
+      </section>
+    </div>
+    <footer class="footer"><span>FILESYSTEM MCP / Architecture, not a live status monitor</span><span>Local server + tunnel + awake Mac = remote access</span></footer>
+  </main>
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = 'filesystem-mcp-architecture.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('filesystem-mcp-architecture.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>

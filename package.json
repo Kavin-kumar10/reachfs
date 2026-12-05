@@ -1,0 +1,49 @@
+{
+  "name": "laptop-filesystem-mcp",
+  "version": "0.1.0",
+  "description": "A loopback Streamable HTTP MCP server for one explicitly shared laptop folder.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "laptop-filesystem-mcp": "dist/src/cli.js",
+    "laptop-mcp": "dist/src/launch.js"
+  },
+  "exports": {
+    "./client": {
+      "types": "./dist/src/client.d.ts",
+      "import": "./dist/src/client.js"
+    }
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "docs",
+    "ngrok.yml",
+    ".env.example"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node --env-file-if-exists=.env dist/src/cli.js",
+    "dev": "tsx --env-file-if-exists=.env src/cli.ts",
+    "preshare": "npm run build",
+    "share": "node --env-file-if-exists=.env dist/src/launch.js",
+    "pretest": "npm run build",
+    "test": "tsx --test test/*.test.ts",
+    "check": "tsc --noEmit",
+    "smoke": "tsx --env-file-if-exists=.env scripts/smoke.ts",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "officeparser": "8.9.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}
