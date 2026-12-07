@@ -42,16 +42,6 @@ Use ReachFS to:
 
 &nbsp;
 
-```mermaid
-flowchart LR
-    AI[Any AI or backend<br/>web, cloud, phone] -->|HTTPS| Tunnel[ngrok URL]
-    Tunnel -->|Loopback only| Server[ReachFS server<br/>on your laptop]
-    Server --> Root[One shared folder]
-    Server -. blocked .-> Rest[Everything else on the laptop]
-```
-
-&nbsp;
-
 ## Quick start
 
 Four steps, about five minutes. You need a terminal and a free ngrok account.
