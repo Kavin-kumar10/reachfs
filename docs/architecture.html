@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Filesystem MCP — Architecture</title>
+  <title>ReachFS — Architecture</title>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
@@ -71,10 +71,10 @@
 <body>
   <main class="container" id="report-container">
     <header class="header">
-      <p class="eyebrow">System architecture / filesystem MCP</p>
+      <p class="eyebrow">System architecture / ReachFS</p>
       <div class="header-row">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <h1>Files stay on your Mac.</h1>
+        <h1>Files stay on your computer.</h1>
         <div class="toolbar">
           <div class="toolbar-actions">
             <button onclick="copyAsImage(this)">📋 Copy</button>
@@ -84,7 +84,7 @@
           <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded'); this.setAttribute('aria-expanded', this.parentElement.classList.contains('expanded'))" title="Export diagram" aria-label="Export diagram" aria-expanded="false">⋯</button>
         </div>
       </div>
-      <p class="subtitle">One shared folder. Four MCP tools. Changes you can see in Finder.</p>
+      <p class="subtitle">One shared folder. Five MCP tools. Real files, changed in place.</p>
     </header>
 
     <section class="diagram-container" aria-labelledby="current-title">
@@ -94,8 +94,8 @@
       </div>
       <div class="scroll">
         <svg class="main-diagram" viewBox="0 0 1100 350" role="img" aria-labelledby="current-svg-title current-svg-desc">
-          <title id="current-svg-title">MCP client to ngrok to ReachFS server to shared folder</title>
-          <desc id="current-svg-desc">A client sends standard MCP requests over HTTPS through ngrok to a Node.js MCP server listening on 127.0.0.1:3333. The server reads, creates, and edits files inside one configured laptop folder. Results return to the client. There is currently no authentication.</desc>
+          <title id="current-svg-title">MCP client to ngrok to the ReachFS server to the shared folder</title>
+          <desc id="current-svg-desc">A client sends standard MCP requests over HTTPS through ngrok to a Node.js MCP server listening on 127.0.0.1:3333. The server reads, creates, and edits files inside one shared folder. Results return to the client. There is currently no authentication.</desc>
           <defs>
             <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern>
             <marker id="arrow-cyan" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#22d3ee"/></marker>
@@ -108,7 +108,7 @@
           </defs>
           <rect width="1100" height="350" fill="url(#grid)"/>
           <rect x="550" y="20" width="530" height="280" rx="12" fill="#34d39903" stroke="#34d39955" stroke-dasharray="8 4"/>
-          <text x="570" y="44" class="zone" fill="#34d399">YOUR MAC</text>
+          <text x="570" y="44" class="zone" fill="#34d399">YOUR COMPUTER</text>
           <text x="1060" y="44" class="label" text-anchor="end">Keep awake + connected</text>
 
           <!-- Connections first, before opaque node backgrounds. -->
@@ -127,7 +127,7 @@
             <rect x="30" y="78" width="180" height="112" rx="8" class="node" fill="rgba(8,51,68,.4)" stroke="#22d3ee"/>
             <text x="120" y="105" fill="#22d3ee" font-size="19" text-anchor="middle">&gt;_</text>
             <text x="120" y="131" class="title" text-anchor="middle">MCP client</text>
-            <text x="120" y="150" class="sub" text-anchor="middle">Agent backend / smoke CLI</text>
+            <text x="120" y="150" class="sub" text-anchor="middle">Any MCP client or agent</text>
             <text x="120" y="171" class="label" text-anchor="middle">src/client.ts</text>
           </g>
           <g>
@@ -136,13 +136,13 @@
             <use href="#globe" x="363" y="91" width="24" height="24" color="#fbbf24"/>
             <text x="375" y="131" class="title" text-anchor="middle">ngrok</text>
             <text x="375" y="150" class="sub" text-anchor="middle">Public endpoint /mcp</text>
-            <text x="375" y="171" class="label" text-anchor="middle">Forwards to your Mac</text>
+            <text x="375" y="171" class="label" text-anchor="middle">Forwards to your computer</text>
           </g>
           <g>
             <rect x="580" y="78" width="200" height="112" rx="8" fill="#0f172a"/>
             <rect x="580" y="78" width="200" height="112" rx="8" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
             <use href="#server" x="668" y="91" width="24" height="24" color="#34d399"/>
-            <text x="680" y="131" class="title" text-anchor="middle">Filesystem MCP</text>
+            <text x="680" y="131" class="title" text-anchor="middle">ReachFS server</text>
             <text x="680" y="150" class="sub" text-anchor="middle">127.0.0.1:3333/mcp</text>
             <text x="680" y="171" class="label" text-anchor="middle">Node.js · Streamable HTTP</text>
           </g>
@@ -152,11 +152,11 @@
             <use href="#folder" x="943" y="91" width="26" height="24" color="#a78bfa"/>
             <text x="955" y="131" class="title" text-anchor="middle">Shared folder</text>
             <text x="955" y="150" class="sub" text-anchor="middle">REACHFS_ROOT</text>
-            <text x="955" y="171" fill="#a78bfa" font-size="9" text-anchor="middle">Actual files · visible in Finder</text>
+            <text x="955" y="171" fill="#a78bfa" font-size="9" text-anchor="middle">Real files, edited in place</text>
           </g>
 
           <rect x="580" y="248" width="470" height="30" rx="5" fill="#0f172a" stroke="#34d39930"/>
-          <text x="815" y="267" class="sub" text-anchor="middle">Relative paths · 1 MiB text · symlink traversal blocked</text>
+          <text x="815" y="267" class="sub" text-anchor="middle">Relative paths only · up to 200 MiB · symlinks blocked</text>
           <text x="120" y="272" class="label" text-anchor="middle">Local testing can connect</text>
           <text x="120" y="286" class="label" text-anchor="middle">directly, without ngrok.</text>
 
@@ -166,87 +166,26 @@
           <line x1="500" y1="328" x2="525" y2="328" stroke="#64748b" stroke-width="2"/>
           <text x="534" y="331" class="label">Response</text>
           <rect x="652" y="322" width="14" height="12" rx="2" fill="none" stroke="#34d399" stroke-dasharray="3 2"/>
-          <text x="675" y="331" class="label">Laptop boundary</text>
+          <text x="675" y="331" class="label">Computer boundary</text>
         </svg>
       </div>
       <div class="warning"><strong>NO AUTH</strong><span>Anyone with the tunnel URL can access the shared folder. Folder containment is not an OS sandbox.</span></div>
     </section>
 
-    <section class="diagram-container integration" aria-labelledby="integration-title">
-      <div class="section-head">
-        <div class="section-title"><span class="index">02</span><h2>Where chat &amp; the file explorer connect</h2></div>
-        <span class="badge planned">APP WIRING NOT BUILT</span>
-      </div>
-      <div class="scroll">
-        <svg class="main-diagram" viewBox="0 0 1100 310" role="img" aria-labelledby="app-svg-title app-svg-desc">
-          <title id="app-svg-title">Planned chat and explorer integration with independent EFS access</title>
-          <desc id="app-svg-desc">Chat routes through backend agent tools, while Laptop explorer routes through the backend file API without invoking an LLM. Both use the same MCP client and laptop endpoint. EFS uses the existing independent integration. These application integrations have not been implemented or verified in this repository.</desc>
-          <defs><marker id="arrow-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6Z" fill="#fbbf24"/></marker></defs>
-          <rect width="1100" height="310" fill="url(#grid)"/>
-          <path d="M210 68H290M210 190H290M480 68H550V128H600M480 190H550V158H600M790 143H880" class="flow" stroke="#fbbf24" stroke-dasharray="6 4" marker-end="url(#arrow-amber)"/>
-          <path d="M480 200H520V268H600" class="flow" stroke="#64748b" stroke-dasharray="6 4" marker-end="url(#arrow-gray)"/>
-          <text x="250" y="56" class="label" text-anchor="middle">prompt</text>
-          <text x="250" y="178" class="label" text-anchor="middle">browse</text>
-          <text x="543" y="97" class="label" text-anchor="end">tool call</text>
-          <text x="542" y="218" class="label" text-anchor="end">Laptop</text>
-          <text x="551" y="258" class="label">EFS</text>
-          <text x="835" y="130" class="label" text-anchor="middle">same /mcp</text>
-
-          <g>
-            <rect x="30" y="32" width="180" height="72" rx="6" fill="#0f172a"/>
-            <rect x="30" y="32" width="180" height="72" rx="6" class="node" fill="rgba(8,51,68,.4)" stroke="#22d3ee"/>
-            <text x="120" y="61" class="title" text-anchor="middle">Chat</text>
-            <text x="120" y="81" class="sub" text-anchor="middle">“Append to notes.md”</text>
-            <rect x="30" y="154" width="180" height="72" rx="6" fill="#0f172a"/>
-            <rect x="30" y="154" width="180" height="72" rx="6" class="node" fill="rgba(8,51,68,.4)" stroke="#22d3ee"/>
-            <text x="120" y="183" class="title" text-anchor="middle">File explorer</text>
-            <text x="120" y="203" class="sub" text-anchor="middle">Laptop / EFS</text>
-          </g>
-          <g>
-            <rect x="290" y="32" width="190" height="72" rx="6" fill="#0f172a"/>
-            <rect x="290" y="32" width="190" height="72" rx="6" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
-            <text x="385" y="61" class="title" text-anchor="middle">Agent tools</text>
-            <text x="385" y="81" class="sub" text-anchor="middle">LLM chooses the operation</text>
-            <rect x="290" y="154" width="190" height="72" rx="6" fill="#0f172a"/>
-            <rect x="290" y="154" width="190" height="72" rx="6" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
-            <text x="385" y="183" class="title" text-anchor="middle">Backend file API</text>
-            <text x="385" y="203" fill="#34d399" font-size="9" text-anchor="middle">Direct calls · no LLM</text>
-          </g>
-          <g>
-            <rect x="600" y="104" width="190" height="78" rx="6" fill="#0f172a"/>
-            <rect x="600" y="104" width="190" height="78" rx="6" class="node" fill="rgba(6,78,59,.4)" stroke="#34d399"/>
-            <text x="695" y="135" class="title" text-anchor="middle">Shared MCP client</text>
-            <text x="695" y="156" class="sub" text-anchor="middle">One laptop endpoint</text>
-            <rect x="880" y="104" width="190" height="78" rx="6" fill="#0f172a"/>
-            <rect x="880" y="104" width="190" height="78" rx="6" class="node" fill="rgba(120,53,15,.3)" stroke="#fbbf24"/>
-            <text x="975" y="135" class="title" text-anchor="middle">ngrok → your Mac</text>
-            <text x="975" y="156" class="sub" text-anchor="middle">The flow in diagram 01</text>
-            <rect x="600" y="240" width="190" height="56" rx="6" fill="#0f172a"/>
-            <rect x="600" y="240" width="190" height="56" rx="6" class="node" fill="rgba(30,41,59,.5)" stroke="#94a3b8"/>
-            <text x="695" y="263" class="title" text-anchor="middle">Existing EFS</text>
-            <text x="695" y="282" class="sub" text-anchor="middle">Separate filesystem adapter</text>
-          </g>
-          <text x="880" y="254" fill="#94a3b8" font-size="9">Design requirement:</text>
-          <text x="880" y="272" fill="#e2e8f0" font-size="10">Mac offline ≠ EFS offline</text>
-          <text x="880" y="289" class="label">Not yet verified in your application</text>
-        </svg>
-      </div>
-      <div class="legend"><span><i class="dashed"></i>Planned application wiring</span><span>Existing EFS is outside this repository</span></div>
-    </section>
-
     <div class="cards">
       <section class="card" aria-labelledby="tools-title">
-        <div class="card-header"><span class="card-dot" style="background:#34d399"></span><h3 id="tools-title">Four MCP tools</h3></div>
+        <div class="card-header"><span class="card-dot" style="background:#34d399"></span><h3 id="tools-title">Five MCP tools</h3></div>
         <div class="tools">
           <div class="tool">List<small>list_directory</small></div>
           <div class="tool">Read<small>read_text_file</small></div>
+          <div class="tool">Documents<small>read_document</small></div>
           <div class="tool">Create<small>create_text_file</small></div>
           <div class="tool">Edit<small>edit_text_file</small></div>
         </div>
       </section>
       <section class="card" aria-labelledby="edit-title">
         <div class="card-header"><span class="card-dot" style="background:#a78bfa"></span><h3 id="edit-title">A real file edit</h3></div>
-        <svg class="mini" viewBox="0 0 310 74" role="img" aria-label="Read file and version, edit with that version, write to Mac disk">
+        <svg class="mini" viewBox="0 0 310 74" role="img" aria-label="Read file and version, edit with that version, write to disk">
           <path d="M82 29H112M195 29H224" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow-violet)"/>
           <rect x="1" y="8" width="80" height="42" rx="5" fill="#a78bfa10" stroke="#a78bfa55"/>
           <rect x="113" y="8" width="80" height="42" rx="5" fill="#a78bfa10" stroke="#a78bfa55"/>
@@ -260,25 +199,17 @@
         </svg>
         <p class="micro">Stale edit → conflict, not silent overwrite.</p>
       </section>
-      <section class="card" aria-labelledby="gateway-title">
-        <div class="card-header"><span class="card-dot" style="background:#fbbf24"></span><h3 id="gateway-title">Optional cloud gateway · not built</h3></div>
-        <svg class="mini" viewBox="0 0 310 74" role="img" aria-label="Optional application to Cloudflare Worker to ngrok to Mac; the Mac must remain online">
-          <path d="M42 29H70M146 29H172M229 29H255" fill="none" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrow-amber)"/>
-          <rect x="1" y="9" width="40" height="40" rx="5" fill="#0f172a" stroke="#22d3ee66"/>
-          <rect x="71" y="9" width="74" height="40" rx="5" fill="#fbbf2410" stroke="#fbbf2488" stroke-dasharray="3 2"/>
-          <rect x="173" y="9" width="55" height="40" rx="5" fill="#0f172a" stroke="#fbbf2466"/>
-          <rect x="256" y="9" width="53" height="40" rx="5" fill="#0f172a" stroke="#34d39966"/>
-          <text x="21" y="34" fill="#e2e8f0" font-size="9" text-anchor="middle">App</text>
-          <text x="108" y="34" fill="#fbbf24" font-size="9" text-anchor="middle">Worker</text>
-          <text x="201" y="34" fill="#e2e8f0" font-size="9" text-anchor="middle">ngrok</text>
-          <text x="283" y="34" fill="#e2e8f0" font-size="9" text-anchor="middle">Mac</text>
-          <text x="108" y="69" class="label" text-anchor="middle">Public MCP gateway</text>
-          <text x="283" y="69" class="label" text-anchor="middle">Still needed</text>
-        </svg>
-        <p class="micro">A Worker cannot open Mac paths directly.</p>
+      <section class="card" aria-labelledby="next-title">
+        <div class="card-header"><span class="card-dot" style="background:#fbbf24"></span><h3 id="next-title">Coming next · not built yet</h3></div>
+        <div class="tools">
+          <div class="tool" style="color:#fbbf24;border-color:#fbbf2433;background:#fbbf2408">Access tokens<small>only your agent</small></div>
+          <div class="tool" style="color:#fbbf24;border-color:#fbbf2433;background:#fbbf2408">Read-only mode<small>look, don't touch</small></div>
+          <div class="tool" style="color:#fbbf24;border-color:#fbbf2433;background:#fbbf2408">Audit log<small>every read and edit</small></div>
+          <div class="tool" style="color:#fbbf24;border-color:#fbbf2433;background:#fbbf2408">Dev servers<small>EC2, staging</small></div>
+        </div>
       </section>
     </div>
-    <footer class="footer"><span>FILESYSTEM MCP / Architecture, not a live status monitor</span><span>Local server + tunnel + awake Mac = remote access</span></footer>
+    <footer class="footer"><span>REACHFS / Architecture, not a live status monitor</span><span>Local server + tunnel + awake computer = remote access</span></footer>
   </main>
   <script>
     async function copyAsImage(btn) {
@@ -303,7 +234,7 @@
         const pad = 32;
         const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
         const link = document.createElement('a');
-        link.download = 'filesystem-mcp-architecture.png';
+        link.download = 'reachfs-architecture.png';
         link.href = canvas.toDataURL('image/png');
         link.click();
         btn.textContent = '✓ Done!';
@@ -322,7 +253,7 @@
         const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
         const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
         pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, canvas.width, canvas.height);
-        pdf.save('filesystem-mcp-architecture.pdf');
+        pdf.save('reachfs-architecture.pdf');
         btn.textContent = '✓ Done!';
       } catch (e) { btn.textContent = '✗ Failed'; }
       setTimeout(() => btn.textContent = orig, 2000);

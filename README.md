@@ -14,6 +14,7 @@ ReachFS
 ![Node](https://img.shields.io/badge/node-%3E%3D22-111111?style=flat&logo=node.js&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-111111?style=flat)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows%20(beta)-111111?style=flat)
+![License](https://img.shields.io/badge/license-MIT-111111?style=flat)
 
 </div>
 
@@ -25,11 +26,11 @@ ReachFS
 >
 > - **Never show your ngrok URL in public.** Don't post it in issues, chats, screenshots, screen shares or recordings. Treat it like a password: paste it only into your own AI client or backend.
 > - Share only a folder you are happy to expose, such as a demo folder.
-> - Stop the server (**Ctrl+C**) when you are done. The next run gets a new URL unless you reserved a fixed domain.
+> - Stop the server (**Ctrl+C**) when you are done. Your ngrok URL usually stays the same between runs (free accounts get one fixed domain), so a URL that leaked once keeps working whenever you share again.
 
 &nbsp;
 
-ReachFS is an [MCP](https://modelcontextprotocol.io) server that shares **one folder** on your laptop with an AI that runs somewhere else: a web chat, a deployed backend, or an agent you reach from your phone. You run one command, and you get a public HTTPS URL. The AI reads, searches and edits the files in place. Nothing is uploaded or copied to the cloud, and nothing outside that folder can be reached.
+ReachFS is an [MCP](https://modelcontextprotocol.io) server that shares **one folder** on your laptop with an AI that runs somewhere else: a web chat, a deployed backend, or an agent you reach from your phone. You run one command, and you get a public HTTPS URL. The AI lists, reads and edits the files in place. Nothing is uploaded or copied to the cloud, and nothing outside that folder can be reached.
 
 ReachFS reads plain text **and documents**: PDF, Word, PowerPoint, Excel, CSV and OpenDocument files come back as clean text lines, page by page or sheet by sheet.
 
@@ -73,7 +74,7 @@ ngrok config add-authtoken YOUR_NGROK_AUTHTOKEN
 ### 2. Download ReachFS and install it
 
 ```bash
-git clone https://github.com/YOUR-GITHUB-USER/reachfs.git
+git clone https://github.com/Kavin-kumar10/reachfs.git
 cd reachfs
 npm ci
 ```
@@ -399,9 +400,10 @@ npm audit --omit=dev
 
 The tests use throwaway folders and real HTTP MCP clients, with no LLM calls. More detail:
 
-- [Integration guide](docs/INTEGRATION.md): wiring ReachFS into an application's backend
-- [Verification record](docs/VERIFICATION.md): what was run, and what still needs the deployed application
-- [Capabilities plan](docs/CAPABILITIES_PLAN.md): document support and what comes next
+- [Integration guide](docs/INTEGRATION.md): connecting ReachFS to your own agent or backend
+- [Testing](docs/TESTING.md): what the 58 tests cover, and where they have been run
+- [Roadmap](docs/ROADMAP.md): security, deployed environments and more file tools
+- [Architecture](docs/architecture.html): a one-page diagram (download it and open it in a browser)
 
 ## Roadmap
 
@@ -409,6 +411,14 @@ The tests use throwaway folders and real HTTP MCP clients, with no LLM calls. Mo
 - [x] Read PDF, Word, PowerPoint, Excel, CSV and OpenDocument files
 - [x] Line-by-line paging for large files
 - [x] Windows support (beta)
-- [ ] Authentication for the public URL
+- [ ] Access tokens, read-only mode, expiring links and an audit log
+- [ ] Run inside deployed dev and staging servers (read-only on production)
+- [ ] More file tools: search, folders, move, copy, delete to trash
+- [ ] Create and edit Word and Excel files
 - [ ] Publish to npm as a single `npx` command
-- [ ] Edit Office documents and spreadsheets
+
+Details are in the [roadmap](docs/ROADMAP.md).
+
+## License
+
+[MIT](LICENSE)

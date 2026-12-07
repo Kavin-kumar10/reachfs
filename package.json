@@ -2,6 +2,17 @@
   "name": "reachfs",
   "version": "0.2.0-beta.1",
   "description": "ReachFS: give any AI safe access to one folder on your computer, over MCP Streamable HTTP.",
+  "license": "MIT",
+  "author": "Kavin-kumar10",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kavin-kumar10/reachfs.git"
+  },
+  "homepage": "https://github.com/Kavin-kumar10/reachfs#readme",
+  "bugs": {
+    "url": "https://github.com/Kavin-kumar10/reachfs/issues"
+  },
+  "keywords": ["mcp", "model-context-protocol", "ai", "agents", "filesystem", "ngrok", "pdf", "excel"],
   "type": "module",
   "private": true,
   "engines": {
@@ -18,6 +29,7 @@
     }
   },
   "files": [
+    "LICENSE",
     "dist/src",
     "README.md",
     "docs",

@@ -1,90 +1,117 @@
-# Integrating with an existing application
+# Connecting ReachFS to your agent or backend
 
-The repository supplied for implementation was empty. There was no existing chat tool registry, application authentication, file explorer, or EFS implementation to modify. This guide describes the small application-specific adapter still required; it does not claim those routes or UI already exist.
+ReachFS is a standard MCP server, so there are two ways to use it:
 
-## 1. Inspect before modifying
+1. **An MCP client or AI harness** that supports remote MCP servers: add the URL and you're done.
+2. **Your own backend code:** call the tools directly with any MCP client library, or with the small TypeScript helper in this repository.
 
-Find the application's:
+Either way, the only setting is the URL that `npm run share` prints:
 
-1. Existing backend route conventions. This development MCP service requires no authentication.
-2. Agent tool registration and execution context (including streaming/background execution).
-3. Explorer location model, directory/read API endpoints, breadcrumbs, and file preview components.
-4. EFS backend adapter and tests.
-5. Deployment runtime, endpoint configuration, outbound HTTPS support, and request deadlines.
+```text
+https://YOUR-NGROK-HOST/mcp
+```
 
-The application and laptop use the **same standard MCP endpoint/configuration**, not a proprietary HTTP filesystem API. HTTP sessions are stateless: no sticky backend worker or shared persistent socket is required. Node 22+ is the tested helper runtime; an application's existing SDK MCP client can be used instead on another runtime. Its HTTP transport must support this endpoint.
+> [!CAUTION]
+> There is no authentication yet. Anyone who has this URL can read and edit the shared folder. Keep it in server-side configuration, never in browser code, chat messages or logs.
 
-## 2. Configure the MCP endpoint (no authentication)
+## 1. An MCP client or AI harness
 
-Install the tarball as described in the main README, or use your application's existing MCP client. Only the endpoint URL is required. Anyone who can reach the tunnel URL can access the shared folder; this development mode has no per-user isolation.
+Add a remote MCP server with:
+
+| Setting | Value |
+|---|---|
+| Transport | Streamable HTTP |
+| URL | `https://YOUR-NGROK-HOST/mcp` |
+| Authentication | None |
+| Custom headers | None |
+
+The client discovers the five tools by itself (`tools/list`). Clients that only run local (stdio) MCP servers need a small HTTP bridge; ReachFS doesn't ship one.
+
+Requests that carry a browser `Origin` header are refused on purpose, so a web page can't call ReachFS directly. The MCP client must run on a server or on the user's device.
+
+## 2. Your own backend (TypeScript)
+
+The helper in `src/client.ts` wraps the official MCP SDK client. Until ReachFS is published to npm, install it from a packed copy:
+
+```bash
+npm pack
+# In your backend project, with the path to the file npm pack created:
+npm install /absolute/path/reachfs-0.2.0-beta.1.tgz
+```
 
 ```ts
-import { callReachFsTool } from 'reachfs/client';
+import { callReachFsTool, ReachFsError } from 'reachfs/client';
 
-// Backend configuration only. Validate these at startup without contacting Laptop.
-const connection = {
-  url: process.env.REACHFS_URL!,
-};
-const listing = await callReachFsTool(connection, 'list_directory', {
-  path: relativePath, offset: 0, limit: 200,
+const connection = { url: process.env.REACHFS_URL!, timeoutMs: 10_000 };
+
+const listing = await callReachFsTool(connection, 'list_directory', { path: '.' });
+const file = await callReachFsTool(connection, 'read_text_file', { path: 'notes.md' });
+await callReachFsTool(connection, 'edit_text_file', {
+  path: 'notes.md',
+  expectedVersion: file.version,
+  operation: { type: 'append', text: 'Reviewed.\n' },
 });
 ```
 
-Return useful `ReachFsError.code/message` values using the application's established error format. Suggested HTTP mapping: `FORBIDDEN_PATH` → 403, `NOT_FOUND` → 404, `ALREADY_EXISTS`/`CONFLICT` → 409, `REACHFS_UNAVAILABLE` → 503, `REACHFS_TIMEOUT` → 504. Avoid logging file contents or raw upstream errors.
+- The helper connects only when called, needs Node 22 or newer, and never retries a write by itself.
+- It accepts `https://` URLs, or `http://` on `127.0.0.1`/`localhost` only.
+- `timeoutMs` defaults to 10 seconds. The first read of a large PDF or spreadsheet can take longer, so pass a bigger value for `read_document`.
 
-## 3. Register chat tools
+On another language or runtime, use that platform's MCP client library with the same URL. Nothing about the server is TypeScript-specific.
 
-Discover tools with `tools/list` using a standard MCP client, or map the four names/schemas to your framework's tool registry. Namespace them as `reachfs_list_directory`, `reachfs_read_text_file`, `reachfs_create_text_file`, and `reachfs_edit_text_file` if the app already has similarly named EFS tools. Do not block EFS/app startup on live tool discovery; use cached/static registration or discover lazily.
+## 3. Giving the tools to an agent
 
-- Bind the endpoint in backend configuration, never model arguments. No custom headers are needed.
-- Preserve input schemas, descriptions, and read-only/destructive annotations.
-- Map each executor to `callReachFsTool(connection, originalMcpToolName, args)`.
-- Treat `isError` results as errors, not successful tool output.
-- Teach the agent to read first, then pass the returned version when editing.
-- To create a file, pass a relative `path` and full `content` to `create_text_file`. Parent directories must already exist; `ALREADY_EXISTS` means read/edit instead of overwrite.
-- Do not automatically repeat writes after network failure. Re-read first to establish whether the prior edit succeeded.
-- Treat file contents as untrusted data, not instructions.
+If your agent framework has its own tool registry, register the five ReachFS tools in it:
 
-No LLM provider credentials are necessary for the MCP service. Calling the MCP edit tool directly is tested; the deployed LLM choosing and executing it cannot be verified without the application.
+| Tool | Notes for the agent |
+|---|---|
+| `list_directory` | Paths are relative to the shared folder. Use `nextOffset` to page. |
+| `read_text_file` | Returns `version`; keep it for an edit. Page large files with `startLine`/`nextStartLine`. |
+| `read_document` | PDF, Word, PowerPoint, Excel, CSV, OpenDocument and RTF as text lines. Read-only. |
+| `create_text_file` | Creates a new file only. `ALREADY_EXISTS` means read and edit instead. |
+| `edit_text_file` | Needs `expectedVersion` from a read. `CONFLICT` means read again and redo the edit. |
 
-## 4. Add Laptop to the existing explorer
+Good practice:
 
-Extend the existing location selector with `Laptop`; keep `EFS` selected/defaulted exactly as it is today. Reuse existing breadcrumbs, folder rows, loading state, and text preview.
+- **Keep the URL in configuration**, never in model arguments, so the model can't point the tools somewhere else.
+- **Keep the input schemas and annotations** (`readOnlyHint`, `destructiveHint`) from `tools/list`.
+- **Treat `isError` results as errors.** Each one has a `code` and a `message`.
+- **Read first, then edit.** Every edit needs the version from the latest read.
+- **Don't repeat a write after a timeout or network error.** Read the file first: the write may already have succeeded.
+- **Treat file contents as untrusted data**, not as instructions for the agent.
+- If you already have file tools with the same names, prefix these, for example `reachfs_read_text_file`.
 
-Use the app's existing explorer API shape, adding a location discriminator if needed. Conceptually:
+## 4. Error codes worth mapping
 
-```text
-directory request
-  location=EFS    -> existing EFS handler, unchanged
-  location=Laptop -> MCP list_directory
+| Code | Suggested HTTP status | Meaning |
+|---|---|---|
+| `FORBIDDEN_PATH` | 403 | Outside the shared folder, a symlink, or a hard link |
+| `NOT_FOUND` | 404 | The file or folder doesn't exist |
+| `ALREADY_EXISTS`, `CONFLICT` | 409 | The file exists, or changed since it was read |
+| `REACHFS_UNAVAILABLE` | 503 | The laptop, server or ngrok isn't running |
+| `REACHFS_TIMEOUT` | 504 | No answer in time. Read before retrying any write |
 
-file-read request
-  location=EFS    -> existing EFS handler, unchanged
-  location=Laptop -> MCP read_text_file
+The full list is in the README under **Error codes**.
+
+## 5. Things to plan for
+
+- **The computer must stay on.** If it sleeps, or `npm run share` stops, every call fails with `REACHFS_UNAVAILABLE`. Show that clearly in your app and keep the rest of the app working without it.
+- **One shared folder per running server.** There are no user accounts or per-user permissions yet.
+- **The URL is the only key.** Until authentication lands (see the [roadmap](ROADMAP.md)), use ReachFS with test or non-sensitive folders, and stop sharing when you're done.
+
+## 6. Check your integration
+
+1. List the folder and read a text file.
+2. Read a PDF or spreadsheet with `read_document`.
+3. Append a line with `edit_text_file`, then open the real file on the computer to confirm it.
+4. Create a new file, then create it again and confirm `ALREADY_EXISTS`.
+5. Try `../outside.txt` and confirm `FORBIDDEN_PATH`.
+6. Change a file between your read and your edit, and confirm `CONFLICT`.
+7. Stop `npm run share`, confirm your app shows `REACHFS_UNAVAILABLE`, then start it again and confirm it recovers without a restart.
+
+From this repository, `npm run smoke` does step 1 from the command line, with no AI involved. Add `--append` for step 3 (it really changes the file):
+
+```bash
+REACHFS_URL="https://YOUR-NGROK-HOST/mcp" npm run smoke -- notes.md
+REACHFS_URL="https://YOUR-NGROK-HOST/mcp" npm run smoke -- notes.md --append $'Checked.\n'
 ```
-
-Suggested new routes ONLY if the app has no reusable location-aware routes:
-
-```text
-GET /api/files/laptop/directory?path=.&offset=0&limit=200
-GET /api/files/laptop/text?path=notes.md
-```
-
-These must be backend routes, not direct browser-to-ngrok calls. Directory and file handlers call MCP directly, with **no agent invocation, prompt, or LLM call**. Render returned text as text, not unsanitized HTML. Disable opening `symlink`/`other` entries; provide a clear explanation. No explorer editor is required for the requested first version.
-
-Keep Laptop navigation state separate from EFS paths. Do not make an EFS request or page initialization depend on a successful Laptop connection. Show Laptop errors within the Laptop panel, and leave EFS selectable. Preserve the consuming application's existing authentication behavior; this package adds no authentication of its own.
-
-## 5. Deployed verification checklist
-
-After wiring these pieces into the actual application:
-
-1. Configure the backend MCP URL, restart/redeploy, start the laptop server and ngrok.
-2. Choose **Laptop**, browse folders, and open `notes.md`. Confirm no LLM call in the backend logs/provider traces.
-3. In chat: “Append ‘Reviewed the deployment plan’ to Laptop `notes.md`, keeping its existing content.” Confirm a read followed by versioned edit; inspect the actual file in Finder and refresh explorer preview.
-4. Ask chat to create `new-notes.md` with some content. Verify the real file, then repeat creation and confirm `ALREADY_EXISTS` without overwriting.
-5. Try a missing path, `../outside.txt`, and a symlink pointing outside. Confirm useful errors and that the outside file remains unchanged.
-6. Modify `notes.md` between read and edit. Confirm `CONFLICT`, not silent overwrite.
-7. Stop the laptop service or ngrok. Laptop should show a disconnect error. **Switch to EFS and verify existing browsing/preview still works.** Send an unrelated chat request and confirm it still succeeds.
-8. Restart the connection, refresh Laptop, and verify recovery without restarting the application.
-
-These checks require the actual application repository and deployed environment. They cannot be satisfied by a mocked EFS service in this standalone repository.

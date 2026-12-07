@@ -1,4 +1,34 @@
-# Plan: full file capabilities (documents, spreadsheets, delete and more)
+# ReachFS roadmap
+
+ReachFS is in beta. This page lists what comes next, then the research behind the plan.
+
+## Next up
+
+### 1. Make it secure enough for real work
+
+- **Access tokens** on the share link, so only your own agent or backend can use it
+- **Read-only mode** (`--read-only`), for when the AI should look but not touch
+- **Expiring links** that stop sharing by themselves after a set time
+- **An audit log** of every file the AI read or changed, kept on your computer
+- **OAuth sign-in**, which web AI clients use for remote MCP servers
+- **Private networking** options, so a server can be reached without a public URL
+
+### 2. Run inside deployed environments
+
+Run ReachFS on a dev or staging server (for example an EC2 instance), pointed at one project or logs folder, so an agent can:
+
+- read live logs and find errors without anyone signing in to the server
+- check configuration files
+- fix code on a dev server, with hot reload showing the change straight away
+- stay **read-only on production**: look and explain, never change
+
+### 3. More file tools
+
+File info, folder tree, search, create folders, move, copy and delete (to the trash, off by default), plus creating and updating Word and Excel files. The details are below.
+
+---
+
+# Research notes: full file capabilities
 
 *Research date: 5 December 2026. Package versions and licenses were checked on the npm registry on that date.*
 
@@ -15,7 +45,7 @@
 | **Official `@modelcontextprotocol/server-filesystem`** (v2.4.1, MIT) | 14 tools: read text/media/multiple, write, append, edit (diff, dry run), create directory, list (with sizes), tree, glob search, move, copy, file info. Now has a Streamable HTTP mode too. | • **No document parsing:** PDF/Word/Excel only come back as base64 bytes, which an AI can't read.<br>• **Weaker write safety than ours:** `write_file` overwrites in place and "is not crash-atomic"; edits have no version check, so they can overwrite someone else's change; access checks are by path, and its own README warns that writing a hard-linked file changes it at every name.<br>• **No delete-file tool.**<br>• Built for a local or stdio first setup (multiple allowed folders, Roots). Built on the new SDK v2 packages with Node 24, a different stack from ours.<br>• Forking means owning a large outside codebase and merging its upstream changes forever. |
 | **MarkItDown MCP servers** (Microsoft's MarkItDown, Python) | Converts PDF, Word, Excel, PowerPoint, HTML and more to Markdown. | **Read-only.** Needs a **Python runtime** next to Node, which breaks our "one `npm run share` command" install. No safety layer. Fine as an *optional* add-on later, not as the base. |
 | **Community Node document MCP servers** (e.g. `mcp-office-parser`, `pdf-ppt-mcp`, ParseFlow) | Various combinations of PDF, DOCX, XLSX and PPTX reading. | Small projects; some ship "use at your own risk" notes, and maintenance is unclear. Our server would still need its own safety layer. Good for ideas, not for building on. |
-| **This repository** | Safety rules enforced on every path (no symlinks, hard links or special files), version-checked atomic edits, create without overwrite, hardened remote HTTP endpoint, backend client, 44 tests. | Missing the formats and tools listed below. **These are additions to the code, not a redesign.** |
+| **This repository** | Safety rules enforced on every path (no symlinks, hard links or special files), version-checked atomic edits, create without overwrite, hardened remote HTTP endpoint, backend client, 58 tests. | Missing the formats and tools listed below. **These are additions to the code, not a redesign.** |
 
 **Why extending wins:** what we sell is *safe access for remote AI*. The official server is weaker on exactly that (overwrite in place, no version checks) and has none of the document formats. Its tool list is still useful: it shows which tools users expect, so we should match its tool names and behaviour where reasonable, so AI models already know how to use them.
 
@@ -103,8 +133,8 @@ Key rules:
 
 | Phase | Scope | Done when |
 |---|---|---|
-| **0. Groundwork** (prerequisite) | `git init` + first commit. **Authentication** (see §6). Short trials: officeparser vs mammoth/unpdf output on 10 real sample files; SheetJS CDN install + audit; pdf-lib fork check. Collect a **test-files folder** (normal, large, corrupt, encrypted PDF, zip bomb, `.xlsm`, file with misleading extension). | Library choice written into this file with sample output. Auth works with Claude/ChatGPT web connectors. |
-| **1. Everyday file tools** | `get_file_info`, `directory_tree`, `search_files`, `create_directory`, `move_file`, `copy_file`, `delete_file` (to trash), `write_text_file`, several edits plus `dryRun` in `edit_text_file`, read with line ranges, `--read-only`. | Every new tool has tests for traversal, symlinks, hard links, conflicts and overwrite refusal, like today's 44. |
+| **0. Groundwork** (prerequisite) | **Authentication** (see §6). Short trials: officeparser vs mammoth/unpdf output on 10 real sample files; SheetJS CDN install + audit; pdf-lib fork check. Collect a **test-files folder** (normal, large, corrupt, encrypted PDF, zip bomb, `.xlsm`, file with misleading extension). | Library choice written into this file with sample output. Auth works with Claude/ChatGPT web connectors. |
+| **1. Everyday file tools** | `get_file_info`, `directory_tree`, `search_files`, `create_directory`, `move_file`, `copy_file`, `delete_file` (to trash), `write_text_file`, several edits plus `dryRun` in `edit_text_file`, read with line ranges, `--read-only`. | Every new tool has tests for traversal, symlinks, hard links, conflicts and overwrite refusal, like today's tests. |
 | **2. Read documents** | `detect.ts`, worker sandbox, `read_document` (PDF/DOCX/PPTX/ODF/RTF/EPUB/HTML), `read_spreadsheet` (XLSX/ODS/CSV), `read_image`, `read_multiple_files`, `list_directory` gains `kind`. | Samples read correctly. Large files page. Hostile files fail cleanly with `PARSE_FAILED` / `TOO_COMPLEX` and the server stays up. |
 | **3. Create and update documents** | `create_document` (DOCX/XLSX/PDF), `update_spreadsheet` (cells/rows, CSV + XLSX) with version checks. | Files open correctly in Word, Excel, Numbers and Preview (checked by hand). Rejects `.xlsm`. Concurrent updates → `CONFLICT`. |
 | **4. Advanced** | `search_content` across documents, DOCX find/replace (`edit_document`), optional OCR, move to MCP SDK v2 / Node 24 if the official ecosystem has moved by then. | |
