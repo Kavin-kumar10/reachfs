@@ -94,7 +94,7 @@
       </div>
       <div class="scroll">
         <svg class="main-diagram" viewBox="0 0 1100 350" role="img" aria-labelledby="current-svg-title current-svg-desc">
-          <title id="current-svg-title">MCP client to ngrok to laptop MCP server to shared folder</title>
+          <title id="current-svg-title">MCP client to ngrok to ReachFS server to shared folder</title>
           <desc id="current-svg-desc">A client sends standard MCP requests over HTTPS through ngrok to a Node.js MCP server listening on 127.0.0.1:3333. The server reads, creates, and edits files inside one configured laptop folder. Results return to the client. There is currently no authentication.</desc>
           <defs>
             <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern>
@@ -151,7 +151,7 @@
             <rect x="860" y="78" width="190" height="112" rx="8" class="node" fill="rgba(76,29,149,.4)" stroke="#a78bfa"/>
             <use href="#folder" x="943" y="91" width="26" height="24" color="#a78bfa"/>
             <text x="955" y="131" class="title" text-anchor="middle">Shared folder</text>
-            <text x="955" y="150" class="sub" text-anchor="middle">LAPTOP_SHARED_ROOT</text>
+            <text x="955" y="150" class="sub" text-anchor="middle">REACHFS_ROOT</text>
             <text x="955" y="171" fill="#a78bfa" font-size="9" text-anchor="middle">Actual files · visible in Finder</text>
           </g>
 

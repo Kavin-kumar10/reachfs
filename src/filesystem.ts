@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { link, lstat, open, opendir, realpath, rename, stat, unlink } from 'node:fs/promises';
+import { lstat, open, opendir, realpath, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { FileAccessError } from './errors.js';
+import { IS_WINDOWS, publishNewFile, replaceFile, windowsPathProblem } from './platform.js';
 import { DEFAULT_MAX_CHARS, MAX_CHARS_LIMIT, selectLines, splitLines, validateWindow, type LineWindowOptions } from './lines.js';
 
 const MIB = 1024 * 1024;
@@ -27,13 +28,21 @@ function version(bytes: Uint8Array): string {
   return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 }
 
-export function normalizePath(input: string): string {
+// O_NOFOLLOW does not exist on Windows; there the per-segment lstat check in
+// checkedPath() is the symlink/junction protection.
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
+const NON_BLOCK = constants.O_NONBLOCK ?? 0;
+
+export function normalizePath(input: string, windows = IS_WINDOWS): string {
   if (typeof input !== 'string' || input.length > 4096 || input.includes('\0') ||
       input.includes('\\') || isAbsolute(input) || /^[A-Za-z]:/.test(input) ||
       input.startsWith('~') || input.split('/').includes('..')) {
     throw new FileAccessError('FORBIDDEN_PATH', 'Use a relative path inside the shared folder; traversal is not allowed.');
   }
-  return input.split('/').filter(part => part && part !== '.').join('/') || '.';
+  const segments = input.split('/').filter(part => part && part !== '.');
+  const problem = windows ? windowsPathProblem(segments) : null;
+  if (problem) throw new FileAccessError('FORBIDDEN_PATH', problem);
+  return segments.join('/') || '.';
 }
 
 function describeBytes(bytes: number): string {
@@ -67,7 +76,7 @@ export class SharedFilesystem {
   ) {}
 
   static async create(sharedRoot: string, limits: Partial<FilesystemLimits> = {}): Promise<SharedFilesystem> {
-    if (!isAbsolute(sharedRoot)) throw new Error('LAPTOP_SHARED_ROOT must be an absolute path.');
+    if (!isAbsolute(sharedRoot)) throw new Error('REACHFS_ROOT must be an absolute path.');
     const resolved: FilesystemLimits = {
       maxReadBytes: limits.maxReadBytes ?? DEFAULT_MAX_READ_BYTES,
       maxWriteBytes: limits.maxWriteBytes ?? DEFAULT_MAX_WRITE_BYTES,
@@ -77,7 +86,7 @@ export class SharedFilesystem {
     }
     const root = await realpath(sharedRoot);
     const info = await stat(root);
-    if (!info.isDirectory()) throw new Error('LAPTOP_SHARED_ROOT must be a directory.');
+    if (!info.isDirectory()) throw new Error('REACHFS_ROOT must be a directory.');
     return new SharedFilesystem(root, info, resolved);
   }
 
@@ -86,7 +95,7 @@ export class SharedFilesystem {
     const rootInfo = await lstat(this.root);
     if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink() ||
         rootInfo.dev !== this.rootIdentity.dev || rootInfo.ino !== this.rootIdentity.ino) {
-      throw new FileAccessError('FORBIDDEN_PATH', 'The shared root changed. Restart the laptop MCP server.');
+      throw new FileAccessError('FORBIDDEN_PATH', 'The shared root changed. Restart the ReachFS server.');
     }
     let target = this.root;
     for (const part of path === '.' ? [] : path.split('/')) {
@@ -130,7 +139,7 @@ export class SharedFilesystem {
     // Check before open as well: never open a FIFO or another special file.
     const before = await lstat(absolute);
     if (!before.isFile()) throw new FileAccessError('NOT_FILE', 'The requested path is not a regular file.');
-    const handle = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const handle = await open(absolute, constants.O_RDONLY | NO_FOLLOW | NON_BLOCK);
     try {
       const info = await handle.stat();
       if (!info.isFile()) throw new FileAccessError('NOT_FILE', 'The requested path is not a regular file.');
@@ -205,8 +214,8 @@ export class SharedFilesystem {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-    const temp = join(parent, `.laptop-mcp-${randomUUID()}.tmp`);
-    const handle = await open(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+    const temp = join(parent, `.reachfs-${randomUUID()}.tmp`);
+    const handle = await open(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW, 0o600);
     try {
       try {
         await handle.writeFile(bytes);
@@ -215,15 +224,9 @@ export class SharedFilesystem {
         await handle.close();
       }
       await this.checkedPath(dirname(path));
-      // Publish complete content atomically. Unlike rename(), link() never overwrites.
-      try {
-        await link(temp, target);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-          throw new FileAccessError('ALREADY_EXISTS', 'The path already exists. Read it and use edit_text_file to change its content.');
-        }
-        throw error;
-      }
+      // Publish without ever overwriting: a hard link (complete content at once), or an
+      // exclusive create on drives without hard links (FAT32/exFAT, some network shares).
+      await publishNewFile(temp, target, bytes);
     } finally {
       // Never let temp-file cleanup mask the real outcome or error.
       await unlink(temp).catch(() => undefined);
@@ -234,8 +237,8 @@ export class SharedFilesystem {
   async editTextFile(input: string, expectedVersion: string, operation: EditOperation) {
     const path = normalizePath(input);
     // Serialize edits through this process. External editors are checked separately.
-    // macOS volumes are usually case- and Unicode-normalization-insensitive, so
-    // Notes.md and notes.md may be the same file: queue them together. On a
+    // macOS and Windows volumes are usually case-insensitive (and macOS also
+    // normalization-insensitive), so Notes.md and notes.md may be the same file: queue them together. On a
     // case-sensitive volume this only serializes distinct files unnecessarily.
     const key = path.normalize('NFC').toLowerCase();
     const previous = this.pendingEdits.get(key) ?? Promise.resolve();
@@ -268,11 +271,11 @@ export class SharedFilesystem {
     ensureSize(bytes.length, this.limits.maxWriteBytes, 'written');
     // Reject malformed surrogate input rather than silently replacing characters.
     if (decodeText(bytes) !== text) throw new FileAccessError('NOT_TEXT', 'The edit must contain valid UTF-8 text.');
-    const temp = resolve(original.absolute, '..', `.laptop-mcp-${randomUUID()}.tmp`);
+    const temp = resolve(original.absolute, '..', `.reachfs-${randomUUID()}.tmp`);
     let staged = false;
     try {
       await this.checkedPath(path);
-      const handle = await open(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+      const handle = await open(temp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW, 0o600);
       staged = true;
       try {
         await handle.writeFile(bytes);
@@ -287,7 +290,8 @@ export class SharedFilesystem {
           current.info.dev !== original.info.dev || current.info.ctimeMs !== original.info.ctimeMs) {
         throw new FileAccessError('CONFLICT', 'The file changed while the edit was prepared. Read it again.');
       }
-      await rename(temp, current.absolute);
+      // On Windows another program holding the file open makes this fail briefly; replaceFile retries.
+      await replaceFile(temp, current.absolute);
       staged = false;
       return { path, version: version(bytes), bytes: bytes.length, written: true };
     } finally {

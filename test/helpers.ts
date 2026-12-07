@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
@@ -7,7 +7,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { startServer } from '../src/server.js';
 
 export async function fixture(t: TestContext) {
-  const base = await mkdtemp(join(tmpdir(), 'laptop-mcp-test-'));
+  const base = await mkdtemp(join(tmpdir(), 'reachfs-test-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const root = join(base, 'shared');
   await mkdir(root);
@@ -30,3 +30,22 @@ export async function connectedClient(t: TestContext) {
   t.after(() => client.close());
   return { ...running, client };
 }
+
+export const IS_WINDOWS = process.platform === 'win32';
+
+/** Windows needs admin rights or Developer Mode to create symlinks; tests that need them skip otherwise. */
+export const CAN_SYMLINK = await (async () => {
+  const base = await mkdtemp(join(tmpdir(), 'reachfs-probe-'));
+  try {
+    await writeFile(join(base, 'target'), '');
+    await symlink(join(base, 'target'), join(base, 'link'));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+})();
+
+export const NEEDS_SYMLINKS = CAN_SYMLINK ? false : 'creating symlinks needs admin rights or Developer Mode here';
+export const NEEDS_UNIX_PERMISSIONS = IS_WINDOWS ? 'Windows has no Unix permission bits' : false;

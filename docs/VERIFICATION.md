@@ -25,12 +25,12 @@ The tests exercise real local HTTP MCP transport and the official SDK client:
 
 ## Single-command launcher — passed December 1
 
-- `npm run share -- /path/to/folder` builds and launches `laptop-mcp`, starting the loopback MCP server and a child ngrok agent together. The existing local-only command remains unchanged.
+- `npm run share -- /path/to/folder` builds and launches `reachfs`, starting the loopback MCP server and a child ngrok agent together. The existing local-only command remains unchanged.
 - Nine automated launcher tests cover help, roots containing spaces, root argument/environment precedence, combined stdout/stderr, public URL formatting, Ctrl+C/SIGTERM cleanup, missing ngrok, failed tunnel startup, invalid paths/arguments, occupied ports, and forced termination of an unresponsive child. Mock ngrok executables make these lifecycle checks deterministic; the local MCP requests are real.
 - A separate **real ngrok** check used a disposable root and ephemeral port. The launcher printed its public MCP endpoint, and a real client created/read `single-command.txt` through public HTTPS without authentication. A direct disk read confirmed the contents.
 - SIGINT stopped the test launcher and its ngrok child. The temporary root was removed. The user's pre-existing standalone server and configured shared folder were not changed.
-- `npm pack` produced the package with both binaries and the bundled `ngrok.yml` policy. The documented `npx --yes --package=/absolute/path/to/filesystem-mcp laptop-mcp --help` command succeeded from outside the repository.
-- The package has not been published. Bare `npx laptop-mcp` is not a supported installation route and may resolve to someone else's package. The ngrok executable and a configured ngrok account remain one-time prerequisites.
+- `npm pack` produced the package with both binaries and the bundled `ngrok.yml` policy. The documented `npx --yes --package=/absolute/path/to/filesystem-mcp reachfs --help` command succeeded from outside the repository.
+- The package has not been published. Bare `npx reachfs` is not a supported installation route and may resolve to someone else's package. The ngrok executable and a configured ngrok account remain one-time prerequisites.
 
 ## Current compiled CLI — passed
 
@@ -61,8 +61,8 @@ The server/tunnel were left running for development at handoff. Their lifetime d
 
 - Built an npm tarball into the approved temporary directory.
 - Installed it into a separate temporary Node application.
-- Executed its installed `laptop-filesystem-mcp --help` binary.
-- Imported `callLaptopTool` and the then-present authorization helper through `laptop-filesystem-mcp/client`. That helper has since been removed for the requested unauthenticated mode.
+- Executed its installed `reachfs-server --help` binary.
+- Imported `callReachFsTool` and the then-present authorization helper through `reachfs/client`. That helper has since been removed for the requested unauthenticated mode.
 - Confirmed the package excludes the actual `.env`, tokens, tests, and shared sample files.
 
 ## Still requires the actual application/deployed environment

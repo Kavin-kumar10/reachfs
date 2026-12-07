@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-labelledby="title desc">
+  <title id="title">ReachFS logo</title>
+  <desc id="desc">A lowercase "rf" wordmark in white on a black tile, ending in a yellow dot.</desc>
+
+  <rect width="200" height="200" rx="44" fill="#111111"/>
+
+  <!-- "rf": the r's arm and the f's crossbar sit at the same height -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M62 152 V100 Q62 82 82 82 H92"/>
+    <path d="M118 152 V74 Q118 50 142 50 H150"/>
+    <path d="M98 98 H144"/>
+  </g>
+
+  <!-- The full stop -->
+  <circle cx="152" cy="148" r="10" fill="#FACC15"/>
+</svg>

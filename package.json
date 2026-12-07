@@ -1,15 +1,15 @@
 {
-  "name": "laptop-filesystem-mcp",
-  "version": "0.1.0",
-  "description": "A loopback Streamable HTTP MCP server for one explicitly shared laptop folder.",
+  "name": "reachfs",
+  "version": "0.2.0-beta.1",
+  "description": "ReachFS: give any AI safe access to one folder on your computer, over MCP Streamable HTTP.",
   "type": "module",
   "private": true,
   "engines": {
     "node": ">=22"
   },
   "bin": {
-    "laptop-filesystem-mcp": "dist/src/cli.js",
-    "laptop-mcp": "dist/src/launch.js"
+    "reachfs": "dist/src/launch.js",
+    "reachfs-server": "dist/src/cli.js"
   },
   "exports": {
     "./client": {

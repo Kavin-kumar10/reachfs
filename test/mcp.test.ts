@@ -6,9 +6,9 @@ import test from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
-import { callLaptopTool } from '../src/client.js';
+import { callReachFsTool } from '../src/client.js';
 import { startServer, MAX_REQUEST_BYTES } from '../src/server.js';
-import { connectedClient, fixture, runningServer } from './helpers.js';
+import { connectedClient, fixture, runningServer, NEEDS_SYMLINKS } from './helpers.js';
 
 function toolData(result: unknown) {
   return CallToolResultSchema.parse(result).structuredContent!;
@@ -34,7 +34,7 @@ test('standard MCP client discovers tools and performs the chat read-then-edit s
   assert.equal(toolData(after).version, toolData(edited).version);
 });
 
-test('MCP returns useful errors for missing files, traversal, symlinks and conflicts', async t => {
+test('MCP returns useful errors for missing files, traversal, symlinks and conflicts', { skip: NEEDS_SYMLINKS }, async t => {
   const { client, root, base } = await connectedClient(t);
   await symlink(join(base, 'outside.txt'), join(root, 'escape'));
   for (const [path, code] of [['missing.md', 'NOT_FOUND'], ['../outside.txt', 'FORBIDDEN_PATH'], ['escape', 'FORBIDDEN_PATH']]) {
@@ -145,10 +145,10 @@ test('rejects oversized chunked requests, not only Content-Length', async t => {
 
 test('reusable backend client browses, reads and edits with no LLM dependency', async t => {
   const { connection, root } = await runningServer(t);
-  const listing = await callLaptopTool(connection, 'list_directory', { path: '.' });
+  const listing = await callReachFsTool(connection, 'list_directory', { path: '.' });
   assert.ok(JSON.stringify(listing.entries).includes('notes.md'));
-  const original = await callLaptopTool(connection, 'read_text_file', { path: 'notes.md' });
-  const edited = await callLaptopTool(connection, 'edit_text_file', {
+  const original = await callReachFsTool(connection, 'read_text_file', { path: 'notes.md' });
+  const edited = await callReachFsTool(connection, 'edit_text_file', {
     path: 'notes.md', expectedVersion: original.version,
     operation: { type: 'replace', oldText: 'Keep this line.', newText: 'Reviewed the deployment plan' },
   });
@@ -158,8 +158,8 @@ test('reusable backend client browses, reads and edits with no LLM dependency', 
 
 test('backend client preserves useful filesystem errors', async t => {
   const { connection } = await runningServer(t);
-  await assert.rejects(callLaptopTool(connection, 'read_text_file', { path: 'missing' }), { code: 'NOT_FOUND' });
-  await assert.rejects(callLaptopTool(connection, 'read_text_file', { path: '../outside.txt' }), { code: 'FORBIDDEN_PATH' });
+  await assert.rejects(callReachFsTool(connection, 'read_text_file', { path: 'missing' }), { code: 'NOT_FOUND' });
+  await assert.rejects(callReachFsTool(connection, 'read_text_file', { path: '../outside.txt' }), { code: 'FORBIDDEN_PATH' });
 });
 
 test('backend client sends no authentication or ngrok-specific headers', async t => {
@@ -173,7 +173,7 @@ test('backend client sends no authentication or ngrok-specific headers', async t
   await new Promise<void>(resolve => endpoint.listen(0, '127.0.0.1', resolve));
   t.after(() => { endpoint.closeAllConnections(); endpoint.close(); });
   const address = endpoint.address() as { port: number };
-  await assert.rejects(callLaptopTool({ url: `http://127.0.0.1:${address.port}/mcp` }, 'list_directory', {}), { code: 'CONNECTION_REJECTED' });
+  await assert.rejects(callReachFsTool({ url: `http://127.0.0.1:${address.port}/mcp` }, 'list_directory', {}), { code: 'CONNECTION_REJECTED' });
   assert.equal(authorization, undefined);
   assert.equal(ngrokHeader, undefined);
 });
@@ -181,7 +181,7 @@ test('backend client sends no authentication or ngrok-specific headers', async t
 test('backend client handles a stopped laptop without initialization-time coupling', async t => {
   const { connection, server } = await runningServer(t);
   await server.close();
-  await assert.rejects(callLaptopTool({ ...connection, timeoutMs: 500 }, 'list_directory', {}), { code: 'LAPTOP_UNAVAILABLE' });
+  await assert.rejects(callReachFsTool({ ...connection, timeoutMs: 500 }, 'list_directory', {}), { code: 'REACHFS_UNAVAILABLE' });
 });
 
 test('backend client bounds the complete request and does not retry a timed-out write', async t => {
@@ -206,9 +206,9 @@ test('backend client bounds the complete request and does not retry a timed-out 
   t.after(() => { stalled.closeAllConnections(); stalled.close(); });
   const address = stalled.address() as { port: number };
   const started = Date.now();
-  await assert.rejects(callLaptopTool({ url: `http://127.0.0.1:${address.port}/mcp`, timeoutMs: 250 }, 'edit_text_file', {
+  await assert.rejects(callReachFsTool({ url: `http://127.0.0.1:${address.port}/mcp`, timeoutMs: 250 }, 'edit_text_file', {
     path: 'notes.md', expectedVersion: `sha256:${'0'.repeat(64)}`, operation: { type: 'append', text: 'once' },
-  }), { code: 'LAPTOP_TIMEOUT' });
+  }), { code: 'REACHFS_TIMEOUT' });
   assert.ok(Date.now() - started < 2000);
   assert.equal(writes, 1);
 });
@@ -218,7 +218,7 @@ test('backend client identifies an offline ngrok upstream as a laptop outage', a
   await new Promise<void>(resolve => gateway.listen(0, '127.0.0.1', resolve));
   t.after(() => { gateway.closeAllConnections(); gateway.close(); });
   const address = gateway.address() as { port: number };
-  await assert.rejects(callLaptopTool({ url: `http://127.0.0.1:${address.port}/mcp` }, 'list_directory', {}), { code: 'LAPTOP_UNAVAILABLE' });
+  await assert.rejects(callReachFsTool({ url: `http://127.0.0.1:${address.port}/mcp` }, 'list_directory', {}), { code: 'REACHFS_UNAVAILABLE' });
 });
 
 test('startup refuses missing and relative roots without requiring a token', async t => {
@@ -245,7 +245,7 @@ test('MCP creates a file with supplied content and refuses to overwrite it', asy
 
 test('backend client creates a file without credentials', async t => {
   const { connection, root } = await runningServer(t);
-  const result = await callLaptopTool(connection, 'create_text_file', { path: 'from-client.txt', content: 'Hello laptop!\n' });
+  const result = await callReachFsTool(connection, 'create_text_file', { path: 'from-client.txt', content: 'Hello laptop!\n' });
   assert.equal(result.written, true);
   assert.equal(await readFile(join(root, 'from-client.txt'), 'utf8'), 'Hello laptop!\n');
 });

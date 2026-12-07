@@ -167,16 +167,20 @@ export class DocumentReader {
     // Copy into a buffer the worker can own; the original stays with the caller.
     const copy = new Uint8Array(bytes);
     const input: WorkerInput = { bytes: copy, fileType: format.fileType, ...(format.csvDelimiter ? { csvDelimiter: format.csvDelimiter } : {}) };
-    // Under tsx (development and tests) the worker is the .ts source; once built, the .js file.
+    // Built: run the compiled .js worker. Under tsx (development and tests): register tsx
+    // inside the worker, then load the .ts source. (Passing --import tsx in execArgv is not
+    // honoured by every Node 22 release.)
     const fromSource = import.meta.url.endsWith('.ts');
-    const worker = new Worker(new URL(fromSource ? './document-worker.ts' : './document-worker.js', import.meta.url), {
+    const options = {
       workerData: input,
       transferList: [copy.buffer],
       resourceLimits: { maxOldGenerationSizeMb: this.options.workerMemoryMb ?? 4096 },
-      ...(fromSource ? { execArgv: ['--import', 'tsx'] } : {}),
       stdout: true,
       stderr: true,
-    });
+    };
+    const worker = fromSource
+      ? new Worker(`import(${JSON.stringify(import.meta.resolve('tsx/esm/api'))}).then(tsx => { tsx.register(); return import(${JSON.stringify(new URL('./document-worker.ts', import.meta.url).href)}); });`, { ...options, eval: true })
+      : new Worker(new URL('./document-worker.js', import.meta.url), options);
     // Discard parser console noise (pdf.js warnings) instead of mixing it into the server log.
     worker.stdout.resume();
     worker.stderr.resume();

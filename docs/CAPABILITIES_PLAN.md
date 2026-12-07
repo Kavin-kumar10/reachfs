@@ -49,7 +49,7 @@
 | 🆕 `write_text_file` | Replace the whole content | **Requires `expectedVersion`**, so it is never a blind overwrite. Atomic replace, like today's edit. |
 | 🆕 `create_directory` | New folder | `recursive` option. Creating a folder that already exists does nothing. |
 | 🆕 `move_file` / `copy_file` | Rename, move, copy | Never overwrite the destination. Both ends checked with `checkedPath`. A moved file must match `expectedVersion`. |
-| 🆕 `delete_file` | Delete a file | **Requires `expectedVersion`.** Default: move into a `.laptop-mcp-trash/` folder inside the shared root so it can be undone. Permanent delete only behind a server flag. Folders: empty only, or `recursive` behind a flag. |
+| 🆕 `delete_file` | Delete a file | **Requires `expectedVersion`.** Default: move into a `.reachfs-trash/` folder inside the shared root so it can be undone. Permanent delete only behind a server flag. Folders: empty only, or `recursive` behind a flag. |
 | 🆕 `create_document` | New **DOCX** (from Markdown), **XLSX** (from rows/sheets), **PDF** (from Markdown/text) | Never overwrites. |
 | 🆕 `update_spreadsheet` | Set cells / append rows in XLSX or CSV | Requires `expectedVersion`. Atomic replace. Warn that complex features (macros, pivots, charts) may not be preserved, and refuse `.xlsm`. |
 | 🆕 `edit_document` *(later)* | Find/replace text in DOCX | Changes text inside the existing file instead of rebuilding it from Markdown, to keep formatting. Requires `expectedVersion`. Phase 4. |

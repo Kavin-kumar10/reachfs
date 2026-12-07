@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { callLaptopTool } from '../src/client.js';
+import { callReachFsTool } from '../src/client.js';
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -8,21 +8,21 @@ async function main() {
   });
   if (positionals.length > 1) throw new Error('Usage: npm run smoke -- [relative-file] [--append TEXT | --create CONTENT]');
   if (values.create !== undefined && values.append !== undefined) throw new Error('Use --create or --append, not both.');
-  const connection = { url: process.env.LAPTOP_MCP_URL ?? 'http://127.0.0.1:3333/mcp' };
+  const connection = { url: process.env.REACHFS_URL ?? 'http://127.0.0.1:3333/mcp' };
   const path = positionals[0] ?? 'notes.md';
-  console.log('Directory:', JSON.stringify(await callLaptopTool(connection, 'list_directory', { path: '.' }), null, 2));
+  console.log('Directory:', JSON.stringify(await callReachFsTool(connection, 'list_directory', { path: '.' }), null, 2));
   if (values.create !== undefined) {
-    console.log('Create:', JSON.stringify(await callLaptopTool(connection, 'create_text_file', {
+    console.log('Create:', JSON.stringify(await callReachFsTool(connection, 'create_text_file', {
       path, content: values.create,
     }), null, 2));
   }
-  const original = await callLaptopTool(connection, 'read_text_file', { path });
+  const original = await callReachFsTool(connection, 'read_text_file', { path });
   console.log('Read:', JSON.stringify(original, null, 2));
   if (values.append !== undefined) {
-    console.log('Edit:', JSON.stringify(await callLaptopTool(connection, 'edit_text_file', {
+    console.log('Edit:', JSON.stringify(await callReachFsTool(connection, 'edit_text_file', {
       path, expectedVersion: original.version, operation: { type: 'append', text: values.append },
     }), null, 2));
-    console.log('Read back:', JSON.stringify(await callLaptopTool(connection, 'read_text_file', { path }), null, 2));
+    console.log('Read back:', JSON.stringify(await callReachFsTool(connection, 'read_text_file', { path }), null, 2));
   }
   console.log('PASS: MCP calls completed directly, without an LLM.');
 }

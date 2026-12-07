@@ -19,26 +19,26 @@ The application and laptop use the **same standard MCP endpoint/configuration**,
 Install the tarball as described in the main README, or use your application's existing MCP client. Only the endpoint URL is required. Anyone who can reach the tunnel URL can access the shared folder; this development mode has no per-user isolation.
 
 ```ts
-import { callLaptopTool } from 'laptop-filesystem-mcp/client';
+import { callReachFsTool } from 'reachfs/client';
 
 // Backend configuration only. Validate these at startup without contacting Laptop.
 const connection = {
-  url: process.env.LAPTOP_MCP_URL!,
+  url: process.env.REACHFS_URL!,
 };
-const listing = await callLaptopTool(connection, 'list_directory', {
+const listing = await callReachFsTool(connection, 'list_directory', {
   path: relativePath, offset: 0, limit: 200,
 });
 ```
 
-Return useful `LaptopMcpError.code/message` values using the application's established error format. Suggested HTTP mapping: `FORBIDDEN_PATH` → 403, `NOT_FOUND` → 404, `ALREADY_EXISTS`/`CONFLICT` → 409, `LAPTOP_UNAVAILABLE` → 503, `LAPTOP_TIMEOUT` → 504. Avoid logging file contents or raw upstream errors.
+Return useful `ReachFsError.code/message` values using the application's established error format. Suggested HTTP mapping: `FORBIDDEN_PATH` → 403, `NOT_FOUND` → 404, `ALREADY_EXISTS`/`CONFLICT` → 409, `REACHFS_UNAVAILABLE` → 503, `REACHFS_TIMEOUT` → 504. Avoid logging file contents or raw upstream errors.
 
 ## 3. Register chat tools
 
-Discover tools with `tools/list` using a standard MCP client, or map the four names/schemas to your framework's tool registry. Namespace them as `laptop_list_directory`, `laptop_read_text_file`, `laptop_create_text_file`, and `laptop_edit_text_file` if the app already has similarly named EFS tools. Do not block EFS/app startup on live tool discovery; use cached/static registration or discover lazily.
+Discover tools with `tools/list` using a standard MCP client, or map the four names/schemas to your framework's tool registry. Namespace them as `reachfs_list_directory`, `reachfs_read_text_file`, `reachfs_create_text_file`, and `reachfs_edit_text_file` if the app already has similarly named EFS tools. Do not block EFS/app startup on live tool discovery; use cached/static registration or discover lazily.
 
 - Bind the endpoint in backend configuration, never model arguments. No custom headers are needed.
 - Preserve input schemas, descriptions, and read-only/destructive annotations.
-- Map each executor to `callLaptopTool(connection, originalMcpToolName, args)`.
+- Map each executor to `callReachFsTool(connection, originalMcpToolName, args)`.
 - Treat `isError` results as errors, not successful tool output.
 - Teach the agent to read first, then pass the returned version when editing.
 - To create a file, pass a relative `path` and full `content` to `create_text_file`. Parent directories must already exist; `ALREADY_EXISTS` means read/edit instead of overwrite.

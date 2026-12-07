@@ -7,7 +7,7 @@ import { DEFAULT_MAX_READ_BYTES, DEFAULT_MAX_WRITE_BYTES, SharedFilesystem, norm
 
 // Small limits keep the size tests fast; the defaults are checked separately.
 const LIMIT = 4096;
-import { fixture } from './helpers.js';
+import { fixture, NEEDS_SYMLINKS, NEEDS_UNIX_PERMISSIONS } from './helpers.js';
 
 test('lists folders and paginates without reading file contents', async t => {
   const { root } = await fixture(t);
@@ -24,7 +24,7 @@ test('lists folders and paginates without reading file contents', async t => {
   await assert.rejects(fs.listDirectory('.', 0, 501), { code: 'INVALID_ARGUMENT' });
 });
 
-test('reads and appends actual file content, preserving existing lines and mode', async t => {
+test('reads and appends actual file content, preserving existing lines and mode', { skip: NEEDS_UNIX_PERMISSIONS }, async t => {
   const { root } = await fixture(t);
   const fs = await SharedFilesystem.create(root);
   await chmod(join(root, 'notes.md'), 0o640);
@@ -111,7 +111,7 @@ test('rejects traversal, absolute paths and cross-platform path tricks', async t
   assert.equal(normalizePath('./nested//file.txt'), 'nested/file.txt');
 });
 
-test('rejects file and directory symlinks, even when the target is inside the root', async t => {
+test('rejects file and directory symlinks, even when the target is inside the root', { skip: NEEDS_SYMLINKS }, async t => {
   const { root, base } = await fixture(t);
   const fs = await SharedFilesystem.create(root);
   await symlink(join(base, 'outside.txt'), join(root, 'escape.txt'));
@@ -159,7 +159,7 @@ test('refuses a replaced root instead of silently sharing a different folder', a
   await assert.rejects(fs.listDirectory('.'), { code: 'FORBIDDEN_PATH' });
 });
 
-test('a failed write reports failure and leaves existing content intact', async t => {
+test('a failed write reports failure and leaves existing content intact', { skip: NEEDS_UNIX_PERMISSIONS }, async t => {
   const { root } = await fixture(t);
   if (process.getuid?.() === 0) { t.skip('root bypasses directory permissions'); return; }
   const fs = await SharedFilesystem.create(root);
@@ -189,7 +189,7 @@ test('creates a new text file in an existing subfolder and returns its version',
   assert.equal(await readFile(join(root, 'empty.txt'), 'utf8'), '');
 });
 
-test('creation refuses existing files, folders and symlinks without overwriting', async t => {
+test('creation refuses existing files, folders and symlinks without overwriting', { skip: NEEDS_SYMLINKS }, async t => {
   const { root, base } = await fixture(t);
   const fs = await SharedFilesystem.create(root);
   const original = await fs.readTextFile('notes.md');
@@ -207,7 +207,7 @@ test('creation refuses existing files, folders and symlinks without overwriting'
   await assert.rejects(lstat(join(base, 'missing.txt')), { code: 'ENOENT' });
 });
 
-test('creation rejects traversal and symlink parents; does not create parent folders', async t => {
+test('creation rejects traversal and symlink parents; does not create parent folders', { skip: NEEDS_SYMLINKS }, async t => {
   const { root, base } = await fixture(t);
   const fs = await SharedFilesystem.create(root);
   await symlink(base, join(root, 'escape-dir'));

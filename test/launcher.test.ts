@@ -5,9 +5,13 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test, { type TestContext } from 'node:test';
-import { callLaptopTool } from '../src/client.js';
-import { fixture } from './helpers.js';
+import nodeTest, { type TestContext } from 'node:test';
+import { callReachFsTool } from '../src/client.js';
+import { fixture, IS_WINDOWS } from './helpers.js';
+
+// The fake ngrok these tests put on PATH is a Unix shebang script, which Windows cannot run.
+const test = (name: string, fn: (t: TestContext) => Promise<void>) =>
+  nodeTest(name, { skip: IS_WINDOWS ? 'launcher tests use a Unix fake ngrok' : false }, fn);
 
 const launcher = fileURLToPath(new URL('../dist/src/launch.js', import.meta.url));
 
@@ -69,8 +73,8 @@ setInterval(() => {}, 1000);
 `, { mode: 0o755 });
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}`, FAKE_MODE: mode,
     FAKE_ARGS: join(base, 'ngrok-args.json'), FAKE_PID: join(base, 'ngrok.pid'), FAKE_STOPPED: join(base, 'ngrok-stopped') };
-  delete env.LAPTOP_SHARED_ROOT;
-  delete env.LAPTOP_MCP_PORT;
+  delete env.REACHFS_ROOT;
+  delete env.REACHFS_PORT;
   return { base, root, bin, env };
 }
 
@@ -78,7 +82,7 @@ test('launcher help explains the single-command interface', async t => {
   const { env } = await environment(t);
   const run = await launch(t, ['--help'], env);
   assert.equal((await run.exited).code, 0);
-  assert.match(run.output(), /laptop-mcp.*shared-folder/);
+  assert.match(run.output(), /reachfs.*shared-folder/);
   assert.match(run.output(), /ngrok/);
 });
 
@@ -89,8 +93,14 @@ test('one launcher serves a root with spaces, runs ngrok, shows its URL/logs, an
   const run = await launch(t, [root, '--port', '0'], env);
   await run.waitFor('Public MCP: https://test.ngrok.example/mcp');
   await run.waitFor('fake diagnostic on stderr');
+  // The public URL is printed in its own block, with the health URL and a privacy warning,
+  // and without colour codes when the output is not a terminal.
+  assert.match(run.output(), /={72}\n.*ReachFS is live[^\n]*\n\n {2}Public MCP: https:\/\/test\.ngrok\.example\/mcp\n/);
+  assert.ok(run.output().includes('Health check: https://test.ngrok.example/health'));
+  assert.ok(run.output().includes('Keep this URL private'));
+  assert.ok(!run.output().includes('\x1b['), 'no colour codes in piped output');
   const local = run.output().match(/Local MCP: (http:\/\/127\.0\.0\.1:\d+\/mcp)/)![1]!;
-  const result = await callLaptopTool({ url: local }, 'create_text_file', { path: 'new.txt', content: 'One command works.\n' });
+  const result = await callReachFsTool({ url: local }, 'create_text_file', { path: 'new.txt', content: 'One command works.\n' });
   assert.equal(result.written, true);
   assert.equal(await readFile(join(root, 'new.txt'), 'utf8'), 'One command works.\n');
   const args = JSON.parse(await readFile(env.FAKE_ARGS!, 'utf8')) as string[];
@@ -111,7 +121,7 @@ test('one launcher serves a root with spaces, runs ngrok, shows its URL/logs, an
 
 test('launcher accepts a configured root and positional path takes precedence', async t => {
   const { root, env } = await environment(t);
-  env.LAPTOP_SHARED_ROOT = '/missing-configured-root';
+  env.REACHFS_ROOT = '/missing-configured-root';
   const run = await launch(t, [root, '--port', '0'], env);
   await run.waitFor('Public MCP:');
   assert.ok(run.output().includes(root));
@@ -121,7 +131,7 @@ test('launcher accepts a configured root and positional path takes precedence', 
 
 test('launcher can use the environment root without a positional path', async t => {
   const { root, env } = await environment(t);
-  env.LAPTOP_SHARED_ROOT = root;
+  env.REACHFS_ROOT = root;
   const run = await launch(t, ['--port', '0'], env);
   await run.waitFor('Public MCP:');
   run.child.kill('SIGTERM');

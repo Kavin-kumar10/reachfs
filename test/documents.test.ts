@@ -3,10 +3,10 @@ import { copyFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { callLaptopTool } from '../src/client.js';
+import { callReachFsTool } from '../src/client.js';
 import { DocumentReader, detectFormat } from '../src/documents.js';
 import { SharedFilesystem } from '../src/filesystem.js';
-import { connectedClient, fixture, runningServer } from './helpers.js';
+import { connectedClient, fixture, runningServer, NEEDS_SYMLINKS } from './helpers.js';
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 
@@ -92,7 +92,7 @@ test('refuses unsupported, legacy and disguised files with clear codes', async t
   assert.equal(detectFormat('a.PDF', Buffer.from('%PDF-1.7')).format.fileType, 'pdf', 'uppercase extensions are accepted');
 });
 
-test('document reads keep the shared-folder safety rules and size limit', async t => {
+test('document reads keep the shared-folder safety rules and size limit', { skip: NEEDS_SYMLINKS }, async t => {
   const { root, base, filesystem } = await documentRoot(t);
   await copyFile(join(FIXTURES, 'sample.pdf'), join(base, 'outside.pdf'));
   await symlink(join(base, 'outside.pdf'), join(root, 'link.pdf'));
@@ -132,6 +132,6 @@ test('MCP clients discover and call read_document; the backend client can too', 
 
   const { server, root: otherRoot } = await runningServer(t);
   await copyFile(join(FIXTURES, 'sample.xlsx'), join(otherRoot, 'book.xlsx'));
-  const rows = await callLaptopTool({ url: server.url, timeoutMs: 30_000 }, 'read_document', { path: 'book.xlsx', startLine: 2, endLine: 2 });
+  const rows = await callReachFsTool({ url: server.url, timeoutMs: 30_000 }, 'read_document', { path: 'book.xlsx', startLine: 2, endLine: 2 });
   assert.equal(rows.text, '[row 1] Region | Q3');
 });
